@@ -1,5 +1,5 @@
 // main.js - Entry Point
-console.log("MySpotify v2.9.29");
+console.log("MySpotify v2.9.30");
 
 const state = {
     user: null,

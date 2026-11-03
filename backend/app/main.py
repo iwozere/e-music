@@ -26,7 +26,7 @@ _logger = setup_logger(__name__)
 
 
 @asynccontextmanager
-async def lifespan(app: FastAPI) -> AsyncGenerator[None, None]:
+async def lifespan(_app: FastAPI) -> AsyncGenerator[None, None]:
     """
     Lifecycle manager for the FastAPI application.
     Replaces deprecated 'startup' and 'shutdown' events.
@@ -189,6 +189,11 @@ if os.path.exists(static_dir):
     @app.get("/")
     async def read_index():
         return FileResponse(os.path.join(static_dir, "index.html"))
+
+    @app.get("/zebra")
+    async def read_zebra_game():
+        """Serve the standalone Zebra Logic puzzle game."""
+        return FileResponse(os.path.join(static_dir, "games", "zebra.html"))
 
 else:
     _logger.warning(

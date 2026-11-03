@@ -1,0 +1,772 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0f1220">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="description" content="Zebra Logic – a deduction puzzle in the spirit of Einstein's Zebra riddle.">
+<title>Zebra Logic</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='88'>🦓</text></svg>">
+<style>
+:root{
+  --bg:#0e1120; --bg2:#141936; --panel:#171c33; --panel2:#20264a; --text:#e9ebf8; --muted:#9aa1c8;
+  --line:rgba(255,255,255,.09); --accent:#ffb547; --accent-ink:#241600; --bad:#ff5b6e; --good:#3fdc98;
+  --ts:34px; color-scheme:dark;
+}
+:root[data-theme="light"]{
+  --bg:#eef0f8; --bg2:#e2e6f5; --panel:#ffffff; --panel2:#eef0f8; --text:#1a1e33; --muted:#5a6088;
+  --line:rgba(0,0,0,.09); --accent:#e38a00; --accent-ink:#fff; --bad:#e23b50; --good:#14a868; color-scheme:light;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#eef0f8; --bg2:#e2e6f5; --panel:#ffffff; --panel2:#eef0f8; --text:#1a1e33; --muted:#5a6088;
+    --line:rgba(0,0,0,.09); --accent:#e38a00; --accent-ink:#fff; --bad:#e23b50; --good:#14a868; color-scheme:light;
+  }
+}
+*{box-sizing:border-box}
+html,body{margin:0}
+body{
+  background:radial-gradient(1200px 700px at 20% -10%,var(--bg2),transparent 60%),var(--bg);
+  background-attachment:fixed; color:var(--text);
+  font:15px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,"Noto Color Emoji","Segoe UI Emoji",sans-serif;
+  min-height:100vh; -webkit-tap-highlight-color:transparent;
+}
+button{font:inherit;color:inherit}
+.emo{font-family:"Segoe UI Emoji","Apple Color Emoji","Noto Color Emoji",sans-serif}
+
+/* header & toolbar */
+header.top{display:flex;align-items:center;gap:12px;padding:12px 16px;max-width:1240px;margin:0 auto}
+.brand{display:flex;align-items:center;gap:10px;min-width:0;flex:1}
+.brand .logo{font-size:28px}
+.brand b{font-size:19px;letter-spacing:.2px}
+.brand .sub{display:block;color:var(--muted);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.clock{font-variant-numeric:tabular-nums;font-weight:700;font-size:18px;padding:6px 12px;border-radius:12px;background:var(--panel);border:1px solid var(--line)}
+.clock small{color:var(--muted);font-weight:500;font-size:12px;margin-left:6px}
+.btn{background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:8px 14px;min-height:44px;font-weight:600;cursor:pointer;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:transform .08s,background .15s}
+.btn:hover{background:color-mix(in srgb,var(--panel2) 80%,var(--text) 8%)}
+.btn:active{transform:scale(.96)}
+.btn:disabled{opacity:.4;cursor:default}
+.btn.primary{background:var(--accent);color:var(--accent-ink);border-color:transparent}
+.btn.icon{padding:8px 12px}
+.toolbar{display:flex;gap:8px;justify-content:center;padding:4px 16px 8px;max-width:1240px;margin:0 auto}
+.toolbar .btn{flex:1;max-width:150px}
+#modeBtn.remove{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--bad) 70%,transparent)}
+#modeBtn.place{box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--good) 70%,transparent)}
+#modeBtn .ic{font-weight:900}
+#modeBtn.remove .ic{color:var(--bad)} #modeBtn.place .ic{color:var(--good)}
+
+/* layout */
+main{display:grid;gap:18px;padding:8px 16px 24px;max-width:1240px;margin:0 auto}
+@media (min-width:900px){
+  main{grid-template-columns:minmax(0,1fr) minmax(300px,420px);align-items:start}
+  aside.side{position:sticky;top:12px;max-height:calc(100vh - 24px);overflow:auto}
+}
+@media (max-width:899px){
+  .toolbar{position:fixed;left:0;right:0;bottom:0;z-index:30;max-width:none;padding:8px 10px calc(8px + env(safe-area-inset-bottom));
+    background:color-mix(in srgb,var(--panel) 90%,transparent);backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);border-top:1px solid var(--line)}
+  .toolbar .btn{padding:8px 6px;font-size:14px}
+  .toolbar .lbl-long{display:none}
+  main{padding-bottom:96px}
+}
+.panel{background:color-mix(in srgb,var(--panel) 85%,transparent);border:1px solid var(--line);border-radius:18px;padding:14px}
+.panel h3{margin:0 0 10px;font-size:13px;font-weight:700;letter-spacing:.6px;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+.panel h3 span{font-weight:500;text-transform:none;letter-spacing:0}
+
+/* board */
+.board-wrap{position:relative}
+.grid{display:grid;grid-template-columns:repeat(var(--n),1fr);gap:4px;width:min(100%,calc(var(--n) * 88px));margin:0 auto;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;touch-action:manipulation}
+.cn{text-align:center;font-size:12px;color:var(--muted);font-weight:700;padding-bottom:2px}
+.cell{aspect-ratio:1;border-radius:10px;position:relative;overflow:hidden;container-type:inline-size;
+  background:hsl(var(--h) 70% 55% / .10);box-shadow:inset 0 0 0 1px hsl(var(--h) 70% 60% / .25);cursor:pointer}
+.mini{display:grid;grid-template-columns:repeat(var(--k),1fr);grid-auto-rows:1fr;width:100%;height:100%;padding:4%}
+.cand{display:grid;place-items:center;font-size:calc(100cqi / var(--k) * .64);line-height:1;border-radius:7px;transition:background .1s,opacity .15s}
+.cand:hover{background:hsl(var(--h) 80% 60% / .28)}
+.cand.ghost{opacity:.07}
+.cand.ghost:hover{opacity:.3}
+.cell.solo{display:grid;place-items:center;background:hsl(var(--h) 75% 55% / .30);box-shadow:inset 0 0 0 1.5px hsl(var(--h) 75% 62% / .6)}
+.big{font-size:60cqi;line-height:1;filter:drop-shadow(0 2px 3px rgba(0,0,0,.25))}
+.cell.locked::after{content:"";position:absolute;top:7%;right:7%;width:9%;aspect-ratio:1;border-radius:50%;background:var(--accent)}
+.cell.wrong{box-shadow:inset 0 0 0 2.5px var(--bad)}
+.cell.target{box-shadow:inset 0 0 0 2.5px var(--accent);animation:pulse 1s ease-in-out infinite}
+.cand.hl,.cell.solo.hl{background:color-mix(in srgb,var(--accent) 45%,transparent)}
+@keyframes pulse{50%{box-shadow:inset 0 0 0 4px var(--accent)}}
+.paused .grid{filter:blur(14px);pointer-events:none}
+.pause-veil{position:absolute;inset:0;display:none;place-items:center;font-size:20px;font-weight:700;cursor:pointer}
+.paused .pause-veil{display:grid}
+
+/* clues */
+.clues{display:flex;flex-wrap:wrap;gap:8px}
+.clue{display:inline-flex;flex-direction:column;align-items:center;gap:3px;padding:6px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);cursor:pointer;transition:opacity .2s,transform .1s}
+.clue:active{transform:scale(.96)}
+.clue .body{display:flex;align-items:center;gap:3px}
+.clue small{font-size:10.5px;color:var(--muted);line-height:1}
+.clue.used{opacity:.28}
+.clue.rel{outline:2px solid var(--accent);outline-offset:1px}
+.clue.flash{outline:2.5px solid var(--accent);outline-offset:2px;animation:flash .9s ease-in-out infinite}
+@keyframes flash{50%{transform:scale(1.07)}}
+.tile{width:var(--ts);height:var(--ts);display:grid;place-items:center;border-radius:8px;font-size:calc(var(--ts) * .62);line-height:1;position:relative;
+  background:hsl(var(--h) 75% 55% / .22);box-shadow:inset 0 0 0 1px hsl(var(--h) 75% 62% / .4)}
+.vstack{display:flex;flex-direction:column;gap:3px;position:relative}
+.vstack .badge{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:17px;height:17px;border-radius:50%;display:grid;place-items:center;font-size:12px;font-weight:900;background:var(--bad);color:#fff;box-shadow:0 0 0 2px var(--panel2)}
+.vstack .badge.eq{background:var(--good)}
+.op{min-width:18px;text-align:center;font-weight:800;color:var(--muted);position:relative;font-size:15px}
+.op.neg{color:var(--bad)}
+.op.neg::after{content:"";position:absolute;left:0;right:0;top:50%;height:2px;background:var(--bad);transform:rotate(-40deg)}
+.span{display:flex;gap:3px;position:relative;padding-top:11px}
+.span .arr{position:absolute;top:3px;left:8px;right:8px;height:2px;background:var(--muted)}
+.span .arr::before,.span .arr::after{content:"";position:absolute;top:-4px;border:5px solid transparent}
+.span .arr::before{left:-8px;border-right-color:var(--muted)}
+.span .arr::after{right:-8px;border-left-color:var(--muted)}
+.span.neg .arr{background:var(--bad)}
+.span.neg .arr::before{border-right-color:var(--bad)} .span.neg .arr::after{border-left-color:var(--bad)}
+.tile.x::after{content:"";position:absolute;inset:14% -6%;background:linear-gradient(to top right,transparent calc(50% - 1.5px),var(--bad) calc(50% - 1.5px),var(--bad) calc(50% + 1.5px),transparent calc(50% + 1.5px))}
+.empty{color:var(--muted);font-size:13px}
+
+/* hint, toast */
+.hintbox{position:fixed;left:50%;transform:translateX(-50%);bottom:24px;z-index:40;width:min(560px,calc(100vw - 24px));
+  background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 18px 50px rgba(0,0,0,.35)}
+.hintbox p{margin:0 0 10px}
+.hintbox .row{display:flex;gap:8px;justify-content:flex-end}
+@media (max-width:899px){.hintbox{bottom:calc(84px + env(safe-area-inset-bottom))}}
+.toast{position:fixed;left:50%;top:14px;transform:translate(-50%,-80px);z-index:60;background:var(--panel);border:1px solid var(--line);border-radius:999px;padding:9px 16px;font-weight:600;box-shadow:0 10px 30px rgba(0,0,0,.3);transition:transform .25s;pointer-events:none;max-width:calc(100vw - 24px);text-align:center}
+.toast.show{transform:translate(-50%,0)}
+
+/* dialogs & sheet */
+dialog{background:var(--panel);color:var(--text);border:1px solid var(--line);border-radius:20px;padding:0;width:min(560px,calc(100vw - 24px));max-height:calc(100vh - 32px)}
+dialog::backdrop{background:rgba(6,8,20,.55);backdrop-filter:blur(3px)}
+.dlg{padding:20px}
+.dlg h2{margin:0 0 14px;font-size:20px}
+.dlg h4{margin:18px 0 8px;font-size:13px;letter-spacing:.6px;text-transform:uppercase;color:var(--muted)}
+.dlg p{margin:6px 0}
+.seg{display:flex;gap:4px;background:var(--panel2);padding:4px;border-radius:12px}
+.seg button{flex:1;border:0;background:transparent;border-radius:9px;padding:9px 4px;font-weight:700;cursor:pointer}
+.seg button.on{background:var(--accent);color:var(--accent-ink)}
+.field{display:flex;gap:10px;align-items:center;margin-top:10px}
+.field input[type=number]{flex:1;min-width:0;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px;color:var(--text);font:inherit}
+.switch{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:8px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.switch input{width:20px;height:20px;accent-color:var(--accent)}
+.switch select{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px}
+.actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.actions .btn{flex:1}
+.legend{display:grid;grid-template-columns:auto 1fr;gap:10px 14px;align-items:center}
+.legend .clue{cursor:default}
+.stats{display:grid;grid-template-columns:auto repeat(3,1fr);gap:4px 10px;font-size:13.5px;font-variant-numeric:tabular-nums}
+.stats .h{color:var(--muted);font-weight:700}
+.muted{color:var(--muted)}
+.big-num{font-size:34px;font-weight:800;font-variant-numeric:tabular-nums}
+.sheet{position:fixed;inset:0;z-index:50;background:rgba(6,8,20,.5);display:flex;align-items:flex-end;justify-content:center}
+.sheet[hidden]{display:none}
+.sheet-card{background:var(--panel);border:1px solid var(--line);border-radius:22px 22px 0 0;width:min(520px,100vw);padding:16px 16px calc(18px + env(safe-area-inset-bottom))}
+@media (min-width:900px){.sheet{align-items:center}.sheet-card{border-radius:22px}}
+.sheet-h{display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;font-weight:700}
+.pick-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pick{display:flex;flex-direction:column;gap:6px}
+.pick .pe{aspect-ratio:1;border-radius:14px;border:0;font-size:34px;cursor:pointer;background:hsl(var(--h) 75% 55% / .22);box-shadow:inset 0 0 0 1px hsl(var(--h) 75% 62% / .4)}
+.pick.off .pe{opacity:.18;background:transparent}
+.pick .pp{border:1px solid var(--line);background:var(--panel2);border-radius:10px;padding:6px;font-weight:800;color:var(--good);cursor:pointer}
+.pick.off .pp{visibility:hidden}
+.overlay{position:fixed;inset:0;z-index:70;display:grid;place-items:center;background:color-mix(in srgb,var(--bg) 70%,transparent);backdrop-filter:blur(4px);font-weight:700}
+.overlay[hidden]{display:none}
+.spin{width:42px;height:42px;border-radius:50%;border:4px solid var(--line);border-top-color:var(--accent);animation:spin .8s linear infinite;margin:0 auto 12px}
+@keyframes spin{to{transform:rotate(360deg)}}
+.confetti{position:fixed;inset:0;pointer-events:none;z-index:80;overflow:hidden}
+.confetti span{position:absolute;top:-40px;font-size:26px;animation:fall linear forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(540deg)}}
+kbd{background:var(--panel2);border:1px solid var(--line);border-radius:5px;padding:0 5px;font-size:12px}
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo emo">🦓</span><div style="min-width:0"><b>Zebra Logic</b><span class="sub" id="info">—</span></div></div>
+  <div class="clock" id="clock">0:00</div>
+  <button class="btn icon" id="menuBtn" aria-label="Menu">☰</button>
+</header>
+<div class="toolbar">
+  <button class="btn" id="undoBtn" aria-label="Undo">↶ <span class="lbl-long">Undo</span></button>
+  <button class="btn" id="redoBtn" aria-label="Redo">↷ <span class="lbl-long">Redo</span></button>
+  <button class="btn" id="modeBtn" aria-label="Tap action"></button>
+  <button class="btn" id="hintBtn" aria-label="Hint"><span class="emo">💡</span> Hint</button>
+  <button class="btn" id="pauseBtn" aria-label="Pause">⏸︎</button>
+</div>
+<main>
+  <section>
+    <div class="panel board-wrap" id="boardWrap">
+      <div class="grid" id="board"></div>
+      <div class="pause-veil" id="veil">⏸ Paused, tap to resume</div>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <h3>Column clues <span>same / different column</span></h3>
+      <div class="clues" id="vclues"></div>
+    </div>
+  </section>
+  <aside class="side panel">
+    <h3>Position clues <span id="clueCount"></span></h3>
+    <div class="clues" id="hclues"></div>
+  </aside>
+</main>
+
+<div class="hintbox" id="hintbox" hidden>
+  <p id="hintText"></p>
+  <div class="row"><button class="btn" id="hintClose">Close</button><button class="btn primary" id="hintApply">Apply</button></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-card">
+    <div class="sheet-h"><span id="sheetTitle"></span><button class="btn icon" id="sheetClose" aria-label="Close">✕</button></div>
+    <div class="pick-grid" id="sheetGrid"></div>
+    <p class="muted" style="font-size:13px;margin:12px 0 0">Tap a picture to remove or restore it. Tap ✓ to place it here.</p>
+  </div>
+</div>
+
+<dialog id="menuDlg">
+  <div class="dlg">
+    <h2>New game</h2>
+    <div class="muted" style="font-size:13px;margin-bottom:6px">Board size</div>
+    <div class="seg" id="sizeSeg"></div>
+    <div class="muted" style="font-size:13px;margin:12px 0 6px">Difficulty</div>
+    <div class="seg" id="diffSeg"></div>
+    <div class="field"><input type="number" id="numInput" min="1" max="999999" placeholder="Puzzle # (blank = random)"><button class="btn primary" id="startBtn">Start</button></div>
+    <div class="actions">
+      <button class="btn" id="restartBtn">↺ Restart puzzle</button>
+      <button class="btn" id="rulesBtn">? How to play</button>
+    </div>
+    <h4>Settings</h4>
+    <label class="switch">Auto-complete rows <span class="muted" style="font-size:12px;flex:1">(remove placed items from the rest of the row)</span><input type="checkbox" id="optAuto"></label>
+    <label class="switch">Show clue captions<input type="checkbox" id="optCaptions"></label>
+    <label class="switch">Highlight mistakes immediately<input type="checkbox" id="optMistakes"></label>
+    <label class="switch">Theme
+      <select id="optTheme"><option value="auto">Auto</option><option value="dark">Dark</option><option value="light">Light</option></select></label>
+    <h4>Best times</h4>
+    <div class="stats" id="stats"></div>
+    <div class="actions"><form method="dialog" style="flex:1;display:flex"><button class="btn" style="flex:1">Close</button></form></div>
+  </div>
+</dialog>
+
+<dialog id="rulesDlg">
+  <div class="dlg">
+    <h2>How to play</h2>
+    <p>Every <b>row</b> is a category (pets, fruit, drinks…). Each picture belongs in exactly one <b>column</b>, and every column holds exactly one picture from each row. Use the clues to work out where everything goes.</p>
+    <p>At the start each cell shows all the pictures that could still be there. Remove the ones the clues rule out until one is left.</p>
+    <h4>Controls</h4>
+    <p>• <b>Tap / click</b> a small picture to do the current action: <b style="color:var(--bad)">✕ Remove</b> or <b style="color:var(--good)">✓ Place</b>. Switch with the action button.<br>
+       • <b>Long-press / right-click</b> does the opposite action.<br>
+       • Tap a faded picture to restore it. Tap a filled cell to change it.<br>
+       • Tap a clue to mark it as used. On a computer, hover a clue to highlight its pictures.<br>
+       • <kbd>Ctrl+Z</kbd> undo · <kbd>Ctrl+Y</kbd> redo · <kbd>H</kbd> hint · <kbd>M</kbd> switch action · <kbd>P</kbd> pause</p>
+    <h4>Clues</h4>
+    <div class="legend" id="legend"></div>
+    <p class="muted" style="margin-top:14px">Each hint costs 30 seconds. Every puzzle can be solved by logic alone, without guessing. Cells with an orange dot were given at the start.</p>
+    <div class="actions"><form method="dialog" style="flex:1;display:flex"><button class="btn primary" style="flex:1">Got it</button></form></div>
+  </div>
+</dialog>
+
+<dialog id="winDlg">
+  <div class="dlg" style="text-align:center">
+    <div class="emo" style="font-size:54px">🦓</div>
+    <h2>Solved!</h2>
+    <div class="big-num" id="winTime"></div>
+    <p class="muted" id="winInfo"></p>
+    <div class="actions"><button class="btn" id="winClose">View board</button><button class="btn primary" id="winNext">Next puzzle</button></div>
+  </div>
+</dialog>
+
+<div class="overlay" id="gen" hidden><div style="text-align:center"><div class="spin"></div>Building a puzzle…</div></div>
+
+<script>
+'use strict';
+// ================= CORE-START (pure logic, no DOM) =================
+const CATS=[
+  {name:'Pets',    hue:28,  items:['🐶','🐱','🐰','🦊','🐻','🐼','🐸','🐵']},
+  {name:'Fruit',   hue:350, items:['🍎','🍌','🍇','🍓','🍒','🍋','🍑','🍍']},
+  {name:'Drinks',  hue:200, items:['☕','🍵','🥛','🧃','🍺','🍷','🥤','🍹']},
+  {name:'Vehicles',hue:250, items:['🚗','🚲','🚀','🚂','⛵','🚁','🛵','🚜']},
+  {name:'Sports',  hue:130, items:['⚽','🏀','🏈','⚾','🎾','🏐','🎱','🏓']},
+  {name:'Music',   hue:300, items:['🎸','🎹','🎺','🎻','🥁','🎷','🎤','🔔']},
+  {name:'Weather', hue:52,  items:['☀️','🌙','⭐','☁️','⚡','❄️','🌈','🌪️']},
+  {name:'Gems',    hue:170, items:['💎','👑','🔑','🎁','💰','⌛','🔮','🧭']},
+];
+const WEIGHTS={
+  easy:  {same:4,notsame:1,  next:3,  notnext:1,  left:2,between:2.5,notbetween:.5},
+  normal:{same:3,notsame:2,  next:3,  notnext:2,  left:2,between:2,  notbetween:1.5},
+  hard:  {same:2,notsame:3,  next:2.5,notnext:3,  left:3,between:1.5,notbetween:2.5},
+};
+const RANK={same:0,between:1,next:2,notsame:3,left:4,notnext:5,notbetween:6};
+const PRED={
+  same:(x,y)=>x===y,
+  notsame:(x,y)=>x!==y,
+  next:(x,y)=>Math.abs(x-y)===1,
+  notnext:(x,y)=>Math.abs(x-y)!==1,
+  left:(x,y)=>x<y,
+  between:(x,y,z)=>Math.abs(x-z)===2&&y*2===x+z,
+  notbetween:(x,y,z)=>Math.abs(x-z)===2&&y*2!==x+z,
+};
+function mulberry32(a){return function(){a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296;};}
+function hashSeed(s){let h=2166136261;for(let k=0;k<s.length;k++){h^=s.charCodeAt(k);h=Math.imul(h,16777619);}return h>>>0;}
+const pc=x=>{let c=0;while(x){x&=x-1;c++;}return c;};
+const bitIdx=x=>31-Math.clz32(x&-x);
+function colsOf(g,n,r,i){const res=[];for(let c=0;c<n;c++)if(g[r*n+c]>>i&1)res.push(c);return res;}
+const fullGrid=n=>new Uint8Array(n*n).fill((1<<n)-1);
+const isSolved=(g,n)=>{for(let k=0;k<n*n;k++)if(pc(g[k])!==1)return false;return true;};
+
+// Eliminations implied by one clue on grid g: list of [row,col,item]
+function clueElims(g,n,cl){
+  const out=[];
+  if(cl.t==='open'){const[r,i]=cl.a[0];for(let c=0;c<n;c++)if(c!==cl.c&&g[r*n+c]>>i&1)out.push([r,c,i]);return out;}
+  const A=cl.a,k=A.length,f=PRED[cl.t];
+  const D=A.map(([r,i])=>colsOf(g,n,r,i));
+  const sup=[0,0,0];
+  if(k===2){
+    const sr=A[0][0]===A[1][0];
+    for(const x of D[0])for(const y of D[1]){if(sr&&x===y)continue;if(f(x,y)){sup[0]|=1<<x;sup[1]|=1<<y;}}
+  }else{
+    const s01=A[0][0]===A[1][0],s02=A[0][0]===A[2][0],s12=A[1][0]===A[2][0];
+    for(const x of D[0])for(const y of D[1]){
+      if(s01&&x===y)continue;
+      for(const z of D[2]){if((s02&&x===z)||(s12&&y===z))continue;if(f(x,y,z)){sup[0]|=1<<x;sup[1]|=1<<y;sup[2]|=1<<z;}}
+    }
+  }
+  for(let j=0;j<k;j++){const[r,i]=A[j];for(const c of D[j])if(!(sup[j]>>c&1))out.push([r,c,i]);}
+  return out;
+}
+// Row logic: a single item in a cell leaves the rest of the row; an item with one column left fills that cell.
+function rowAll(g,n){
+  let ch=false,again=true;
+  while(again){
+    again=false;
+    for(let r=0;r<n;r++){
+      for(let c=0;c<n;c++){const v=g[r*n+c];if(pc(v)!==1)continue;
+        for(let c2=0;c2<n;c2++){const k=r*n+c2;if(c2!==c&&(g[k]&v)&&g[k]!==v){g[k]&=~v;again=ch=true;}}}
+      for(let i=0;i<n;i++){const b=1<<i;let cnt=0,last=-1;
+        for(let c=0;c<n;c++)if(g[r*n+c]&b){cnt++;last=c;}
+        if(cnt===1&&g[r*n+last]!==b){g[r*n+last]=b;again=ch=true;}}
+    }
+  }
+  return ch;
+}
+function rowHint(g,n){
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){const v=g[r*n+c];if(pc(v)!==1)continue;const el=[];
+    for(let c2=0;c2<n;c2++)if(c2!==c&&(g[r*n+c2]&v)&&g[r*n+c2]!==v)el.push([r,c2,bitIdx(v)]);
+    if(el.length)return{kind:'cell',r,c,i:bitIdx(v),el};}
+  for(let r=0;r<n;r++)for(let i=0;i<n;i++){const cols=colsOf(g,n,r,i);if(cols.length!==1)continue;const c=cols[0],v=g[r*n+c];
+    if(v!==1<<i){const el=[];for(let j=0;j<n;j++)if(j!==i&&v>>j&1)el.push([r,c,j]);return{kind:'item',r,c,i,el};}}
+  return null;
+}
+function propagate(g,n,clues){
+  let changed=true;
+  while(changed){
+    changed=rowAll(g,n);
+    for(const cl of clues){const el=clueElims(g,n,cl);if(el.length){for(const[r,c,i]of el)g[r*n+c]&=~(1<<i);changed=true;}}
+  }
+  return g;
+}
+function clueKey(cl){
+  const ids=cl.a.map(([r,i])=>r*8+i);
+  if(cl.t==='left')return cl.t+ids.join(',');
+  if(ids.length===3)return cl.t+Math.min(ids[0],ids[2])+','+ids[1]+','+Math.max(ids[0],ids[2]);
+  return cl.t+Math.min(...ids)+','+Math.max(...ids);
+}
+function generate(n,diff,num){
+  const rng=mulberry32(hashSeed(`zebra|${n}|${diff}|${num}`));
+  const ri=k=>Math.floor(rng()*k);
+  const range=k=>[...Array(k).keys()];
+  const shuffle=a=>{for(let i=a.length-1;i>0;i--){const j=ri(i+1);[a[i],a[j]]=[a[j],a[i]];}return a;};
+  const cats=shuffle(range(CATS.length)).slice(0,n);
+  const items=cats.map(()=>shuffle(range(8)).slice(0,n).sort((a,b)=>a-b));
+  const at=[];
+  for(let r=0;r<n;r++)at[r]=shuffle(range(n)); // at[r][c] = item index in column c
+  const itm=(r,c)=>[r,at[r][c]];
+  const otherRow=r=>(r+1+ri(n-1))%n;
+  const W=WEIGHTS[diff],types=Object.keys(W),tot=types.reduce((s,t)=>s+W[t],0);
+  const pickType=()=>{let x=rng()*tot;for(const t of types){x-=W[t];if(x<0)return t;}return types[0];};
+  function make(t){
+    const r=ri(n),c=ri(n);let A;
+    switch(t){
+      case'same':A=[itm(r,c),itm(otherRow(r),c)];break;
+      case'notsame':A=[itm(r,c),itm(otherRow(r),(c+1+ri(n-1))%n)];break;
+      case'next':{let c2=c+(rng()<.5?-1:1);if(c2<0||c2>=n)c2=2*c-c2;A=[itm(r,c),itm(ri(n),c2)];break;}
+      case'notnext':{const o=range(n).filter(x=>Math.abs(x-c)!==1);const c2=o[ri(o.length)];A=[itm(r,c),itm(c2===c?otherRow(r):ri(n),c2)];break;}
+      case'left':{const c1=ri(n-1),c2=c1+1+ri(n-1-c1);A=[itm(r,c1),itm(ri(n),c2)];break;}
+      case'between':{const m=1+ri(n-2),x=m-1,z=m+1;A=[itm(ri(n),x),itm(ri(n),m),itm(ri(n),z)];break;}
+      case'notbetween':{const x=ri(n-2),z=x+2,m=x+1;const o=range(n).filter(y=>y!==m);A=[itm(ri(n),x),itm(ri(n),o[ri(o.length)]),itm(ri(n),z)];break;}
+    }
+    const ids=A.map(([r2,i])=>r2*8+i);
+    if(new Set(ids).size!==ids.length)return null;
+    if(t!=='left'&&rng()<.5)A.reverse();
+    return{t,a:A};
+  }
+  const pool=[],seen=new Set(),target=n*n*12;
+  for(let tries=0;pool.length<target&&tries<target*30;tries++){
+    const cl=make(pickType());if(!cl)continue;const k=clueKey(cl);if(seen.has(k))continue;seen.add(k);pool.push(cl);
+  }
+  let clues=[];
+  const nGiven=diff==='easy'?Math.max(2,n-3):diff==='normal'?(n>=7?2:1):0;
+  const gRows=shuffle(range(n));
+  for(let k=0;k<nGiven;k++){const r=gRows[k],c=ri(n);clues.push({t:'open',a:[itm(r,c)],c});}
+  const g=propagate(fullGrid(n),n,clues);
+  for(const cl of pool){
+    if(isSolved(g,n))break;
+    if(clueElims(g,n,cl).length){clues.push(cl);propagate(g,n,clues);}
+  }
+  while(!isSolved(g,n)){
+    const o=[];for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(pc(g[r*n+c])>1)o.push([r,c]);
+    const[r,c]=o[ri(o.length)];clues.push({t:'open',a:[itm(r,c)],c});propagate(g,n,clues);
+  }
+  // remove redundant clues
+  const keep=clues.map(()=>true);
+  for(const k of shuffle(range(clues.length))){
+    if(clues[k].t==='open'&&diff!=='hard')continue;
+    keep[k]=false;
+    if(!isSolved(propagate(fullGrid(n),n,clues.filter((_,j)=>keep[j])),n))keep[k]=true;
+  }
+  clues=clues.filter((_,j)=>keep[j]);
+  if(diff==='easy'){
+    const have=new Set(clues.map(clueKey));let add=Math.ceil(n/2);
+    for(const cl of pool){if(!add)break;if(['same','next','between'].includes(cl.t)&&!have.has(clueKey(cl))){clues.push(cl);add--;}}
+  }
+  return{n,diff,num,cats,items,at,givens:clues.filter(c=>c.t==='open'),clues:shuffle(clues.filter(c=>c.t!=='open'))};
+}
+// ================= CORE-END =================
+
+// ---------- storage ----------
+const store={
+  get(k,d){try{const v=localStorage.getItem('zebra.'+k);return v==null?d:JSON.parse(v);}catch(e){return d;}},
+  set(k,v){try{localStorage.setItem('zebra.'+k,JSON.stringify(v));}catch(e){}}
+};
+const $=s=>document.querySelector(s);
+const DIFFS=['easy','normal','hard'],DNAME={easy:'Easy',normal:'Normal',hard:'Hard'};
+const settings=Object.assign({mode:'remove',auto:true,captions:false,mistakes:false,theme:'auto',size:5,diff:'normal'},store.get('settings',{}));
+const saveSettings=()=>store.set('settings',settings);
+
+let P=null,S=null,paused=false,hintState=null,sheetCell=null;
+
+// ---------- helpers ----------
+const emo=(r,i)=>CATS[P.cats[r]].items[P.items[r][i]];
+const hue=r=>CATS[P.cats[r]].hue;
+const fmt=s=>{const h=Math.floor(s/3600),m=Math.floor(s%3600/60),x=s%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0');};
+function toast(msg,ms=1800){const t=$('#toast');t.textContent=msg;t.classList.add('show');clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove('show'),ms);}
+function clueText(cl){
+  const E=cl.a.map(([r,i])=>emo(r,i));
+  switch(cl.t){
+    case'same':return`${E[0]} is in the same column as ${E[1]}.`;
+    case'notsame':return`${E[0]} is not in the same column as ${E[1]}.`;
+    case'next':return`${E[0]} is next to ${E[1]} (left or right).`;
+    case'notnext':return`${E[0]} is not next to ${E[1]}.`;
+    case'left':return`${E[0]} is somewhere to the left of ${E[1]}.`;
+    case'between':return`${E[1]} is between ${E[0]} and ${E[2]}, directly next to both.`;
+    case'notbetween':return`${E[0]} and ${E[2]} have exactly one column between them, and ${E[1]} is not in it.`;
+  }
+}
+const LABEL={same:'same column',notsame:'not same column',next:'next to',notnext:'not next to',left:'left of',between:'between',notbetween:'not between'};
+function tileH(h,e,x){return`<span class="tile emo${x?' x':''}" style="--h:${h}">${e}</span>`;}
+function cardBody(t,T,X){
+  switch(t){
+    case'same':return`<div class="vstack">${T[0]}${T[1]}</div>`;
+    case'notsame':return`<div class="vstack">${T[0]}${T[1]}<span class="badge">≠</span></div>`;
+    case'next':return`<div class="body">${T[0]}<span class="op">↔</span>${T[1]}</div>`;
+    case'notnext':return`<div class="body">${T[0]}<span class="op neg">↔</span>${T[1]}</div>`;
+    case'left':return`<div class="body">${T[0]}<span class="op">…</span>${T[1]}</div>`;
+    case'between':return`<div class="span"><i class="arr"></i>${T[0]}${T[1]}${T[2]}</div>`;
+    case'notbetween':return`<div class="span neg"><i class="arr"></i>${T[0]}${X}${T[2]}</div>`;
+  }
+}
+function cardHTML(cl,k){
+  const T=cl.a.map(([r,i])=>tileH(hue(r),emo(r,i)));
+  const X=cl.t==='notbetween'?tileH(hue(cl.a[1][0]),emo(cl.a[1][0],cl.a[1][1]),true):'';
+  const cls=['clue',S.used.includes(k)?'used':'',hintState&&hintState.card===k?'flash':''].join(' ');
+  return`<button class="${cls}" data-k="${k}" title="${clueText(cl)}">${cardBody(cl.t,T,X)}${settings.captions?`<small>${LABEL[cl.t]}</small>`:''}</button>`;
+}
+
+// ---------- rendering ----------
+function render(){
+  const n=P.n,g=S.g;
+  document.documentElement.style.setProperty('--n',n);
+  $('#info').textContent=`${n}×${n} · ${DNAME[P.diff]} · #${P.num}`;
+  const k=n<=4?2:3;
+  const targets=new Set(hintState?hintState.cells:[]);
+  let h='';
+  for(let c=0;c<n;c++)h+=`<div class="cn">${c+1}</div>`;
+  for(let r=0;r<n;r++)for(let c=0;c<n;c++){
+    const idx=r*n+c,v=g[idx];
+    const cls=['cell',S.locked[idx]?'locked':'',settings.mistakes&&!(v>>P.at[r][c]&1)?'wrong':'',targets.has(idx)?'target':''];
+    if(pc(v)===1){
+      const i=bitIdx(v);
+      h+=`<div class="${cls.join(' ')} solo" style="--h:${hue(r)}" data-r="${r}" data-c="${c}" data-it="${r}-${i}"><span class="big emo">${emo(r,i)}</span></div>`;
+    }else{
+      h+=`<div class="${cls.join(' ')}" style="--h:${hue(r)}" data-r="${r}" data-c="${c}"><div class="mini" style="--k:${k}">`;
+      for(let i=0;i<n;i++)h+=`<span class="cand emo${v>>i&1?'':' ghost'}" data-i="${i}" data-it="${r}-${i}">${emo(r,i)}</span>`;
+      h+='</div></div>';
+    }
+  }
+  $('#board').innerHTML=h;
+  let vh='',hh='',cnt=0;
+  P.clues.forEach((cl,k2)=>{const s=cardHTML(cl,k2);if(cl.t==='same'||cl.t==='notsame')vh+=s;else hh+=s;cnt++;});
+  $('#vclues').innerHTML=vh||'<span class="empty">No column clues in this puzzle.</span>';
+  $('#hclues').innerHTML=hh||'<span class="empty">No position clues in this puzzle.</span>';
+  $('#clueCount').textContent=`${S.used.length}/${cnt} used`;
+  $('#undoBtn').disabled=!S.undo.length;
+  $('#redoBtn').disabled=!S.redo.length;
+  const mb=$('#modeBtn');mb.className='btn '+settings.mode;
+  mb.innerHTML=settings.mode==='remove'?'<span class="ic">✕</span> Remove':'<span class="ic">✓</span> Place';
+  $('#boardWrap').classList.toggle('paused',paused);
+  $('#pauseBtn').textContent=paused?'▶︎':'⏸︎';
+  renderClock();
+  if(sheetCell)renderSheet();
+}
+function renderClock(){$('#clock').innerHTML=fmt(S.elapsed)+(S.hints?`<small>💡${S.hints}</small>`:'');}
+
+// ---------- game state ----------
+function initState(){
+  const n=P.n,g=fullGrid(n),locked=new Uint8Array(n*n);
+  for(const cl of P.givens){const[r,i]=cl.a[0];for(let c=0;c<n;c++){if(c===cl.c){g[r*n+c]=1<<i;locked[r*n+c]=1;}else g[r*n+c]&=~(1<<i);}}
+  if(settings.auto)rowAll(g,n);
+  return{g,locked,used:[],elapsed:0,hints:0,won:false,undo:[],redo:[]};
+}
+function save(){if(!P)return;store.set('game',{n:P.n,diff:P.diff,num:P.num,g:Array.from(S.g),locked:Array.from(S.locked),used:S.used,elapsed:S.elapsed,hints:S.hints,won:S.won});}
+function loadSaved(){
+  const s=store.get('game',null);if(!s)return false;
+  try{
+    P=generate(s.n,s.diff,s.num);
+    if(!s.g||s.g.length!==P.n*P.n)return false;
+    S={g:Uint8Array.from(s.g),locked:Uint8Array.from(s.locked),used:s.used||[],elapsed:s.elapsed||0,hints:s.hints||0,won:!!s.won,undo:[],redo:[]};
+    return true;
+  }catch(e){return false;}
+}
+function newGame(n,diff,num){
+  $('#gen').hidden=false;closeHint();closeSheet();
+  setTimeout(()=>{
+    P=generate(n,diff,num??(1+Math.floor(Math.random()*99999)));
+    S=initState();paused=false;$('#gen').hidden=true;save();render();
+  },40);
+}
+function consistent(g){const n=P.n;for(let r=0;r<n;r++)for(let c=0;c<n;c++)if(!(g[r*n+c]>>P.at[r][c]&1))return false;return true;}
+function commit(fn){
+  const before=S.g.slice();fn(S.g);
+  if(before.every((v,k)=>v===S.g[k]))return false;
+  S.undo.push(before);if(S.undo.length>2000)S.undo.shift();S.redo=[];
+  after();return true;
+}
+function after(){closeHint(true);checkWin();save();render();}
+function doRemove(r,c,i){const n=P.n;commit(g=>{const k=r*n+c;if(g[k]===1<<i)return;g[k]&=~(1<<i);if(settings.auto)rowAll(g,n);});}
+function doRestore(r,c,i){const n=P.n;commit(g=>{g[r*n+c]|=1<<i;});}
+function doPlace(r,c,i){const n=P.n;commit(g=>{g[r*n+c]=1<<i;for(let c2=0;c2<n;c2++){const k=r*n+c2;if(c2!==c&&g[k]!==1<<i)g[k]&=~(1<<i);}if(settings.auto)rowAll(g,n);});}
+function undo(){if(!S.undo.length||S.won)return;S.redo.push(S.g);S.g=S.undo.pop();closeHint(true);save();render();}
+function redo(){if(!S.redo.length||S.won)return;S.undo.push(S.g);S.g=S.redo.pop();closeHint(true);checkWin();save();render();}
+function checkWin(){
+  if(S.won||!isSolved(S.g,P.n))return;
+  if(!consistent(S.g)){toast('Every cell is filled, but something is wrong. Try a hint.',3000);return;}
+  S.won=true;save();
+  const key=`${P.n}-${P.diff}`,best=store.get('best',{}),prev=best[key];
+  const isBest=prev==null||S.elapsed<prev;if(isBest){best[key]=S.elapsed;store.set('best',best);}
+  const wins=store.get('wins',0)+1;store.set('wins',wins);
+  setTimeout(()=>{
+    $('#winTime').textContent=fmt(S.elapsed);
+    $('#winInfo').textContent=`${P.n}×${P.n} · ${DNAME[P.diff]} · #${P.num} · ${S.hints} hint${S.hints===1?'':'s'}`+(isBest?' · 🏆 new best!':` · best ${fmt(prev)}`);
+    $('#winDlg').showModal();confetti();
+  },350);
+}
+function confetti(){
+  const box=document.createElement('div');box.className='confetti emo';
+  const pool=P.cats.flatMap((ci,r)=>P.items[r].map(i=>CATS[ci].items[i])).concat(['🦓','🦓','🎉','✨']);
+  for(let k=0;k<70;k++){const s=document.createElement('span');s.textContent=pool[Math.floor(Math.random()*pool.length)];
+    s.style.left=Math.random()*100+'vw';s.style.animationDuration=2+Math.random()*2.5+'s';s.style.animationDelay=Math.random()*.8+'s';box.appendChild(s);}
+  document.body.appendChild(box);setTimeout(()=>box.remove(),5500);
+}
+
+// ---------- hints ----------
+function elimText(el){
+  const m=new Map();
+  for(const[r,c,i]of el){const k=r+'-'+i;if(!m.has(k))m.set(k,{r,i,cols:[]});m.get(k).cols.push(c+1);}
+  const parts=[...m.values()].map(o=>`${emo(o.r,o.i)} can't be in column${o.cols.length>1?'s':''} ${o.cols.join(', ')}`);
+  return parts.length>4?parts.slice(0,4).join('; ')+'; …':parts.join('; ');
+}
+function hint(){
+  if(S.won||paused)return;
+  if(hintState){applyHint();return;}
+  const n=P.n,g=S.g;
+  if(!consistent(g)){
+    let k=S.undo.length-1;while(k>=0&&!consistent(S.undo[k]))k--;
+    S.hints++;S.elapsed+=30;
+    hintState={cells:[],card:null,text:'There is a mistake on the board: a correct picture was removed. Apply to go back to the last correct position.',
+      apply:()=>{const before=S.g;S.g=k>=0?S.undo[k].slice():initState().g;S.undo.push(before);S.redo=[];}};
+    showHint();return;
+  }
+  let found=null;
+  const rh=rowHint(g,n);
+  if(rh){
+    const E=emo(rh.r,rh.i);
+    found={el:rh.el,card:null,text:rh.kind==='cell'
+      ?`Only ${E} is left in column ${rh.c+1}, so it can't be anywhere else in its row. So ${elimText(rh.el)}.`
+      :`${E} can only go in column ${rh.c+1} of its row, so it fills that cell.`};
+  }else{
+    const order=P.clues.map((cl,k)=>k).sort((a,b)=>RANK[P.clues[a].t]-RANK[P.clues[b].t]);
+    for(const k of order){const el=clueElims(g,n,P.clues[k]);if(el.length){found={el,card:k,text:`${clueText(P.clues[k])} So ${elimText(el)}.`};break;}}
+  }
+  if(!found){toast('No further deduction found.');return;}
+  S.hints++;S.elapsed+=30;
+  hintState={card:found.card,cells:[...new Set(found.el.map(([r,c])=>r*n+c))],text:found.text,
+    apply:()=>{for(const[r,c,i]of found.el){const q=r*n+c;if(S.g[q]!==1<<i)S.g[q]&=~(1<<i);}if(settings.auto)rowAll(S.g,n);}};
+  showHint();
+}
+function showHint(){
+  $('#hintText').textContent='💡 '+hintState.text;$('#hintbox').hidden=false;toast('Hint: +30 s');render();save();
+  const card=document.querySelector(`.clue[data-k="${hintState.card}"]`);if(card)card.scrollIntoView({block:'nearest',behavior:'smooth'});
+}
+function applyHint(){
+  if(!hintState)return;const hs=hintState;hintState=null;
+  const before=S.g.slice();hs.apply();S.undo.push(before);S.redo=[];
+  $('#hintbox').hidden=true;checkWin();save();render();
+}
+function closeHint(silent){if(!hintState&&$('#hintbox').hidden)return;hintState=null;$('#hintbox').hidden=true;if(!silent)render();}
+
+// ---------- picker sheet ----------
+let sheetOpenedAt=0;
+function openSheet(r,c){sheetCell={r,c};sheetOpenedAt=Date.now();$('#sheet').hidden=false;renderSheet();}
+function closeSheet(){sheetCell=null;$('#sheet').hidden=true;}
+function renderSheet(){
+  const{r,c}=sheetCell,n=P.n,v=S.g[r*n+c];
+  $('#sheetTitle').textContent=`${CATS[P.cats[r]].name} · column ${c+1}`;
+  let h='';for(let i=0;i<n;i++)h+=`<div class="pick${v>>i&1?'':' off'}" style="--h:${hue(r)}"><button class="pe emo" data-i="${i}">${emo(r,i)}</button><button class="pp" data-i="${i}">✓</button></div>`;
+  $('#sheetGrid').innerHTML=h;
+}
+$('#sheetGrid').addEventListener('click',e=>{
+  const b=e.target.closest('button');if(!b||!sheetCell||Date.now()-sheetOpenedAt<350)return;const i=+b.dataset.i,{r,c}=sheetCell,v=S.g[r*P.n+c];
+  if(b.classList.contains('pp')){doPlace(r,c,i);closeSheet();return;}
+  if(v>>i&1)doRemove(r,c,i);else doRestore(r,c,i);
+});
+$('#sheetClose').onclick=closeSheet;
+// ignore the synthetic click that follows the tap which opened the sheet
+$('#sheet').addEventListener('click',e=>{if(e.target.id==='sheet'&&Date.now()-sheetOpenedAt>450)closeSheet();});
+
+// ---------- board input ----------
+const coarse=matchMedia('(pointer: coarse)');
+function usePicker(){const gw=$('#board').clientWidth/P.n;return(coarse.matches||lastType==='touch')&&gw/(P.n<=4?2:3)<20;}
+let press=null,lastType='mouse';
+function handle(cell,cand,secondary){
+  if(!cell||S.won||paused)return;
+  const r=+cell.dataset.r,c=+cell.dataset.c,idx=r*P.n+c;
+  if(S.locked[idx]){toast('This one was given at the start.');return;}
+  if(cell.classList.contains('solo')||usePicker()){openSheet(r,c);return;}
+  if(!cand)return;
+  const i=+cand.dataset.i;
+  if(!(S.g[idx]>>i&1)){doRestore(r,c,i);return;}
+  let action=settings.mode;if(secondary)action=action==='remove'?'place':'remove';
+  if(action==='remove')doRemove(r,c,i);else doPlace(r,c,i);
+}
+const board=$('#board');
+board.addEventListener('pointerdown',e=>{
+  lastType=e.pointerType;
+  if(e.pointerType==='mouse'&&e.button!==0)return;
+  const cell=e.target.closest('.cell');if(!cell)return;
+  press={cell,cand:e.target.closest('.cand'),x:e.clientX,y:e.clientY,long:false};
+  if(e.pointerType!=='mouse'){const p=press;p.timer=setTimeout(()=>{p.long=true;if(navigator.vibrate)navigator.vibrate(15);handle(p.cell,p.cand,true);},420);}
+});
+board.addEventListener('pointermove',e=>{if(press&&Math.hypot(e.clientX-press.x,e.clientY-press.y)>12){clearTimeout(press.timer);press=null;}});
+board.addEventListener('pointerup',()=>{if(!press)return;clearTimeout(press.timer);if(!press.long)handle(press.cell,press.cand,false);press=null;});
+board.addEventListener('pointercancel',()=>{if(press){clearTimeout(press.timer);press=null;}});
+board.addEventListener('contextmenu',e=>{e.preventDefault();if(lastType==='mouse')handle(e.target.closest('.cell'),e.target.closest('.cand'),true);});
+
+// hover linking (mouse only)
+function clearRel(){document.querySelectorAll('.rel,.hl').forEach(x=>x.classList.remove('rel','hl'));}
+board.addEventListener('mouseover',e=>{
+  const t=e.target.closest('[data-it]');clearRel();if(!t)return;const[r,i]=t.dataset.it.split('-').map(Number);
+  P.clues.forEach((cl,k)=>{if(cl.a.some(([a,b])=>a===r&&b===i))document.querySelector(`.clue[data-k="${k}"]`)?.classList.add('rel');});
+});
+board.addEventListener('mouseleave',clearRel);
+for(const box of[$('#vclues'),$('#hclues')]){
+  box.addEventListener('mouseover',e=>{
+    const t=e.target.closest('.clue');clearRel();if(!t)return;
+    for(const[r,i]of P.clues[+t.dataset.k].a)document.querySelectorAll(`#board [data-it="${r}-${i}"]`).forEach(x=>{if(!x.classList.contains('ghost'))x.classList.add('hl');});
+  });
+  box.addEventListener('mouseleave',clearRel);
+  box.addEventListener('click',e=>{
+    const t=e.target.closest('.clue');if(!t)return;const k=+t.dataset.k;
+    S.used=S.used.includes(k)?S.used.filter(x=>x!==k):S.used.concat(k);save();
+    t.classList.toggle('used');$('#clueCount').textContent=`${S.used.length}/${P.clues.length} used`;
+  });
+}
+
+// ---------- controls ----------
+$('#undoBtn').onclick=undo;$('#redoBtn').onclick=redo;
+$('#hintBtn').onclick=hint;$('#hintApply').onclick=applyHint;$('#hintClose').onclick=()=>closeHint();
+function toggleMode(){settings.mode=settings.mode==='remove'?'place':'remove';saveSettings();render();toast(settings.mode==='remove'?'Tap removes · long-press places':'Tap places · long-press removes');}
+$('#modeBtn').onclick=toggleMode;
+function togglePause(){if(S.won)return;paused=!paused;render();}
+$('#pauseBtn').onclick=togglePause;$('#veil').onclick=togglePause;
+document.addEventListener('keydown',e=>{
+  if(document.querySelector('dialog[open]')||e.target.closest('input,select'))return;
+  const k=e.key.toLowerCase();
+  if((e.ctrlKey||e.metaKey)&&k==='z'){e.preventDefault();e.shiftKey?redo():undo();}
+  else if((e.ctrlKey||e.metaKey)&&k==='y'){e.preventDefault();redo();}
+  else if(e.ctrlKey||e.metaKey||e.altKey)return;
+  else if(k==='h')hint();else if(k==='m')toggleMode();else if(k==='p')togglePause();
+  else if(k==='escape'){closeHint();closeSheet();}
+});
+
+// menu dialog
+let pickSize=settings.size,pickDiff=settings.diff;
+function renderMenu(){
+  $('#sizeSeg').innerHTML=[4,5,6,7,8].map(s=>`<button class="${s===pickSize?'on':''}" data-s="${s}">${s}×${s}</button>`).join('');
+  $('#diffSeg').innerHTML=DIFFS.map(d=>`<button class="${d===pickDiff?'on':''}" data-d="${d}">${DNAME[d]}</button>`).join('');
+  $('#optAuto').checked=settings.auto;$('#optCaptions').checked=settings.captions;$('#optMistakes').checked=settings.mistakes;$('#optTheme').value=settings.theme;
+  const best=store.get('best',{});
+  let h='<span class="h"></span>'+DIFFS.map(d=>`<span class="h">${DNAME[d]}</span>`).join('');
+  for(const s of[4,5,6,7,8])h+=`<span class="h">${s}×${s}</span>`+DIFFS.map(d=>`<span>${best[s+'-'+d]!=null?fmt(best[s+'-'+d]):'—'}</span>`).join('');
+  $('#stats').innerHTML=h+`<span class="muted" style="grid-column:1/-1;margin-top:6px">Puzzles solved: ${store.get('wins',0)}</span>`;
+}
+$('#menuBtn').onclick=()=>{pickSize=P?P.n:settings.size;pickDiff=P?P.diff:settings.diff;$('#numInput').value='';renderMenu();$('#menuDlg').showModal();};
+$('#sizeSeg').onclick=e=>{const b=e.target.closest('button');if(b){pickSize=+b.dataset.s;renderMenu();}};
+$('#diffSeg').onclick=e=>{const b=e.target.closest('button');if(b){pickDiff=b.dataset.d;renderMenu();}};
+$('#startBtn').onclick=()=>{
+  const v=parseInt($('#numInput').value,10);settings.size=pickSize;settings.diff=pickDiff;saveSettings();
+  $('#menuDlg').close();newGame(pickSize,pickDiff,v>0?Math.min(v,999999):undefined);
+};
+$('#restartBtn').onclick=()=>{$('#menuDlg').close();closeHint(true);closeSheet();S=initState();paused=false;save();render();toast('Puzzle restarted');};
+$('#rulesBtn').onclick=()=>{$('#menuDlg').close();$('#rulesDlg').showModal();};
+$('#optAuto').onchange=e=>{settings.auto=e.target.checked;saveSettings();if(settings.auto&&P&&!S.won)commit(g=>rowAll(g,P.n));};
+$('#optCaptions').onchange=e=>{settings.captions=e.target.checked;saveSettings();render();};
+$('#optMistakes').onchange=e=>{settings.mistakes=e.target.checked;saveSettings();render();};
+$('#optTheme').onchange=e=>{settings.theme=e.target.value;saveSettings();applyTheme();};
+function applyTheme(){
+  const d=document.documentElement;if(settings.theme==='auto')delete d.dataset.theme;else d.dataset.theme=settings.theme;
+  const dark=settings.theme==='dark'||(settings.theme==='auto'&&!matchMedia('(prefers-color-scheme: light)').matches);
+  document.querySelector('meta[name=theme-color]').content=dark?'#0e1120':'#eef0f8';
+}
+$('#winClose').onclick=()=>$('#winDlg').close();
+$('#winNext').onclick=()=>{$('#winDlg').close();newGame(P.n,P.diff);};
+
+// legend
+(function buildLegend(){
+  const A=tileH(28,'🐶'),B=tileH(350,'🍎'),C=tileH(200,'☕'),Bx=tileH(350,'🍎',true);
+  const rows=[
+    ['same',[A,B],'🐶 and 🍎 are in the <b>same column</b>.'],
+    ['notsame',[A,B],'🐶 and 🍎 are in <b>different columns</b>.'],
+    ['next',[A,B],'🐶 is <b>next to</b> 🍎 (left or right side).'],
+    ['notnext',[A,B],'🐶 is <b>not next to</b> 🍎.'],
+    ['left',[A,B],'🐶 is somewhere <b>to the left of</b> 🍎 (not necessarily adjacent).'],
+    ['between',[A,B,C],'🍎 is <b>between</b> 🐶 and ☕, touching both. 🐶 and ☕ can be on either side.'],
+    ['notbetween',[A,B,C],'🐶 and ☕ have exactly one column between them, and 🍎 is <b>not</b> in it.'],
+  ];
+  $('#legend').innerHTML=rows.map(([t,T,txt])=>`<span class="clue">${cardBody(t,T,Bx)}</span><span>${txt}</span>`).join('');
+})();
+
+// timer
+setInterval(()=>{
+  if(!S||S.won||paused||document.hidden||$('#gen').hidden===false)return;
+  if(document.querySelector('dialog[open]'))return;
+  S.elapsed++;renderClock();if(S.elapsed%5===0)save();
+},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&S)save();});
+
+// boot
+applyTheme();
+if(loadSaved()){render();}
+else{
+  newGame(settings.size,settings.diff);
+  if(!store.get('seenRules',false)){store.set('seenRules',true);setTimeout(()=>$('#rulesDlg').showModal(),300);}
+}
+</script>
+</body>
+</html>
