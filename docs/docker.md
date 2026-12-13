@@ -142,6 +142,21 @@ If logs show **Signature solving failed**, **n challenge solving failed**, **Onl
   `docker compose exec backend sh -c "deno --version && yt-dlp --version"`  
 - **Cookies** (often needed from datacenter IPs): export `cookies.txt` from a logged-in browser and set **`YTDLP_COOKIES_FILE`** in `.env` to its path **inside the container** (mount the file or bake it into a path you pass through `environment:`). See [yt-dlp EJS](https://github.com/yt-dlp/yt-dlp/wiki/EJS) and [PO Token Guide](https://github.com/yt-dlp/yt-dlp/wiki/PO-Token-Guide) if mweb formats still 403.
 
+#### Resolved: YouTube playback failures (December 2026)
+
+**Status:** resolved on 2026-12-13 in v2.9.31 and v2.9.32. No 403 lines seen on the Pi after deploying v2.9.32.
+
+| Symptom in logs | Cause | Fix |
+|-----------------|-------|-----|
+| `yt_resolver: extract_info failed` | yt-dlp 2026.8.19 could not solve the challenge in YouTube's current player. | v2.9.31 (`c18af05`): yt-dlp 2026.12.12 or newer, and `YTDLP_YOUTUBE_PLAYER_CLIENT=default`. |
+| `feeder errors … upstream 403`, then `falling back to legacy subprocess` | YouTube issued audio URLs a few seconds before they went live. | v2.9.32 (`c553c43`): retry the same URL until its `available_at` time (`STREAM_AVAILABILITY_*` settings). |
+
+If it comes back:
+
+- **`extract_info failed`:** the cause is now on the same log line. First check for a newer yt-dlp, raise its minimum version in `backend/requirements.txt` (otherwise Docker can reuse the cached install), and rebuild.
+- **`early url wait … status=206`:** normal; the retry worked.
+- **`early url wait … status=403`:** YouTube still refused the URL after the wait. Check yt-dlp and the cookies.
+
 ### Version
 
 - **Compose plugin:**  
