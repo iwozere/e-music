@@ -22,10 +22,21 @@ import time
 from dataclasses import dataclass
 from typing import Any, Dict, List, Optional, Tuple
 
-from app.config import settings
+from app.config import DEFAULT_YOUTUBE_PLAYER_CLIENT, settings
 from app.utils.logger import setup_logger
 
 _logger = setup_logger(__name__)
+
+# Bounds for yt-dlp text embedded in failure log lines.
+_MAX_LOG_TEXT_CHARS = 300
+_MAX_LOG_WARNINGS = 5
+_ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*m")
+
+
+def _one_line(text: Any) -> str:
+    """Strip ANSI codes and newlines, and truncate, so ``text`` fits on one log line."""
+    flat = " ".join(_ANSI_ESCAPE.sub("", str(text)).split())
+    return flat if len(flat) <= _MAX_LOG_TEXT_CHARS else flat[:_MAX_LOG_TEXT_CHARS] + "..."
 
 
 # ---------------------------------------------------------------------------
@@ -110,6 +121,7 @@ class _PhaseRecorder:
         self._events: List[_PhaseEvent] = []
         self._seen_keys: set[str] = set()
         self._clients: List[str] = []
+        self._warnings: List[str] = []
 
     def _ms(self) -> int:
         return int((time.monotonic() - self._t0) * 1000)
@@ -164,6 +176,9 @@ class _PhaseRecorder:
 
     def warning(self, msg: Any) -> None:   # noqa: D401
         self._record_message(msg)
+        text = _one_line(msg)
+        if text and text not in self._warnings and len(self._warnings) < _MAX_LOG_WARNINGS:
+            self._warnings.append(text)
 
     def error(self, msg: Any) -> None:     # noqa: D401
         # Errors surface as exceptions from ``extract_info``; no need to record.
@@ -177,6 +192,11 @@ class _PhaseRecorder:
     @property
     def clients(self) -> List[str]:
         return list(self._clients)
+
+    @property
+    def warnings(self) -> List[str]:
+        """Distinct yt-dlp warnings seen during this resolve (bounded, single-line)."""
+        return list(self._warnings)
 
 
 _recorder_ctx: contextvars.ContextVar[Optional[_PhaseRecorder]] = contextvars.ContextVar(
@@ -264,9 +284,7 @@ _ydl_instance: Any | None = None
 
 
 def _build_ydl_opts() -> Dict[str, Any]:
-    clients = (settings.YTDLP_YOUTUBE_PLAYER_CLIENT or "tv,web,mweb").strip()
-    if not clients:
-        clients = "tv,web,mweb"
+    clients = (settings.YTDLP_YOUTUBE_PLAYER_CLIENT or "").strip() or DEFAULT_YOUTUBE_PLAYER_CLIENT
     opts: Dict[str, Any] = {
         # Audio-only, prefer m4a (AAC) then opus; fall back to generic bestaudio.
         "format": "bestaudio[ext=m4a]/bestaudio[acodec=opus]/bestaudio/best",
@@ -381,14 +399,24 @@ def _pick_audio_format(info: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     return audio[0]
 
 
+def _recorded_warnings() -> str:
+    """Return the current resolve's yt-dlp warnings as one string, or ``none``."""
+    recorder = _recorder_ctx.get()
+    return " | ".join(recorder.warnings) if recorder and recorder.warnings else "none"
+
+
 def _resolve_sync(video_id: str) -> Optional[ResolvedFormat]:
     """Blocking resolution using the YoutubeDL Python API."""
     try:
         ydl = _get_ydl()
         url = f"https://www.youtube.com/watch?v={video_id}"
         info = ydl.extract_info(url, download=False)
-    except Exception:  # pylint: disable=broad-exception-caught
-        _logger.exception("yt_resolver: extract_info failed for %s", video_id)
+    except Exception as exc:  # pylint: disable=broad-exception-caught
+        # Keep the cause on the first line: line-based monitoring drops the traceback.
+        _logger.exception(
+            "yt_resolver: extract_info failed for %s error=%s: %s warnings=%s",
+            video_id, type(exc).__name__, _one_line(exc), _recorded_warnings(),
+        )
         return None
 
     if not isinstance(info, dict):
@@ -397,7 +425,9 @@ def _resolve_sync(video_id: str) -> Optional[ResolvedFormat]:
 
     fmt = _pick_audio_format(info)
     if not fmt or not fmt.get("url"):
-        _logger.warning("yt_resolver: no audio format found for %s", video_id)
+        _logger.warning(
+            "yt_resolver: no audio format found for %s warnings=%s", video_id, _recorded_warnings()
+        )
         return None
 
     ttl = max(60, int(settings.YTDLP_RESOLVED_URL_TTL_SEC))

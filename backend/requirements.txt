@@ -22,7 +22,7 @@ alembic==1.19.1
 psutil==7.2.2
 watchdog==6.0.0
 # [default] pulls yt-dlp-ejs — required for YouTube signature/n challenges (needs Deno/Node in PATH)
-yt-dlp[default]>=2026.8.19
+yt-dlp[default]>=2026.12.12
 google-auth==2.56.3
 requests==2.34.2
 google-genai==2.19.0

@@ -17,6 +17,9 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 PROFILE_SERVER = "server"
 PROFILE_STANDALONE = "standalone"
 
+# yt-dlp client selection used when YTDLP_YOUTUBE_PLAYER_CLIENT is unset or blank.
+DEFAULT_YOUTUBE_PLAYER_CLIENT = "default"
+
 # Container path defaults — applied only when a path is left blank in the server profile.
 _SERVER_PATH_DEFAULTS = {
     "DATABASE_URL": "sqlite:////app/db/myspotify.db",
@@ -95,11 +98,12 @@ class Settings(BaseSettings):
     # YouTube / yt-dlp: datacenter IPs are often blocked with the default web client;
     # optional Netscape cookies.txt helps. Extra args: streamer._build_yt_dlp_argv.
     YTDLP_COOKIES_FILE: Optional[str] = None
-    # Comma-separated yt-dlp YouTube clients (youtube:player_client=...). The old
-    # "tv_embedded" default was removed from yt-dlp in 2025; "tv" is its replacement.
-    # "web" needs a JS runtime (Deno or Node 20+) in PATH to solve signature/n challenges.
+    # Comma-separated yt-dlp YouTube clients (youtube:player_client=...). "default" lets
+    # yt-dlp choose, so the list tracks YouTube changes with each yt-dlp upgrade; a pinned
+    # "tv,web,mweb" lost its audio-only formats in late 2026. Solving signature/n challenges
+    # needs a JS runtime (Deno or Node 20+) in PATH.
     # Avoid leading with "android" unless you supply a PO token (yt-dlp YouTube docs).
-    YTDLP_YOUTUBE_PLAYER_CLIENT: str = "tv,web,mweb"
+    YTDLP_YOUTUBE_PLAYER_CLIENT: str = DEFAULT_YOUTUBE_PLAYER_CLIENT
     YTDLP_EXTRA_ARGS: str = ""
 
     # --- Streaming pipeline tuning (Feature 1: fast YouTube playback) ---

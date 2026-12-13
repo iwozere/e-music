@@ -297,10 +297,10 @@ All settings live in `backend/app/config.py` and are populated from the `.env` f
 | `STREAM_TRANSCODE_BITRATE_KBPS` | 128 | Bitrate when stream-copy is not possible. |
 | `STREAM_FORCE_LEGACY_SUBPROCESS` | `False` | Emergency switch to subprocess pipeline. |
 | `YTDLP_COOKIES_FILE` | — | Optional Netscape `cookies.txt` for blocked IPs. |
-| `YTDLP_YOUTUBE_PLAYER_CLIENT` | `tv,web,mweb` | yt-dlp fallback player clients. |
+| `YTDLP_YOUTUBE_PLAYER_CLIENT` | `default` | yt-dlp player clients; `default` lets yt-dlp choose. |
 | `YTDLP_RESOLVED_URL_TTL_SEC` | 18000 | In-memory resolver cache TTL (5 hours). |
 | `PREFETCH_ENABLED` | `True` | Enable next-track cache warming. |
-| `PREFETCH_MAX_CONCURRENT` | 2 | Max simultaneous prefetch tasks. |
+| `PREFETCH_MAX_CONCURRENT` | 3 | Max simultaneous prefetch tasks. |
 | `GROQ_API_KEY` | — | Groq API key; AI shuffle disabled if unset. |
 | `GROQ_MODEL` | `llama-3.1-8b-instant` | Groq model for AI shuffle. |
 | `GEMINI_API_KEY` | — | Google Gemini API key; hum-to-search disabled if unset. |

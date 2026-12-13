@@ -16,7 +16,7 @@ import time
 
 import pytest
 
-from app.services import yt_resolver
+from app.services import streamer, yt_resolver
 from app.services.yt_resolver import ResolvedFormat
 
 
@@ -316,3 +316,55 @@ def test_resolve_log_includes_phase_timing(monkeypatch, caplog):
     assert "webpage@" in combined
     assert "client_cfg:tv@" in combined
     assert "player_api:tv@" in combined
+
+
+# ---------------------------------------------------------------------------
+# Failure logging and client selection
+# ---------------------------------------------------------------------------
+
+
+def test_extract_failure_logs_cause_on_one_line(monkeypatch, caplog):
+    class FakeYdl:
+        def extract_info(self, _url: str, download: bool):
+            assert download is False
+            yt_resolver._dispatch_logger.warning("n challenge solving failed:\nSome formats may be missing")
+            raise RuntimeError("\x1b[0;31mERROR:\x1b[0m The page needs\nto be reloaded.")
+
+    monkeypatch.setattr(yt_resolver, "_get_ydl", FakeYdl)
+    caplog.set_level(logging.ERROR, logger=yt_resolver._logger.name)
+
+    assert asyncio.run(yt_resolver.resolve("badvid")) is None
+
+    errors = [r for r in caplog.records if r.levelno == logging.ERROR]
+    assert len(errors) == 1
+    assert errors[0].exc_info is not None
+    assert errors[0].getMessage() == (
+        "yt_resolver: extract_info failed for badvid "
+        "error=RuntimeError: ERROR: The page needs to be reloaded. "
+        "warnings=n challenge solving failed: Some formats may be missing"
+    )
+
+
+def test_recorded_warnings_are_bounded_and_deduplicated():
+    rec = yt_resolver._PhaseRecorder(video_id="VID")
+    rec.warning("same")
+    rec.warning("same")
+    assert rec.warnings == ["same"]
+    for i in range(20):
+        rec.warning(f"{i} " + "x" * 5000)
+    assert len(rec.warnings) == yt_resolver._MAX_LOG_WARNINGS
+    assert all(len(w) <= yt_resolver._MAX_LOG_TEXT_CHARS + 3 for w in rec.warnings)
+
+
+@pytest.mark.parametrize(
+    ("configured", "expected"),
+    [("", ["default"]), ("  ", ["default"]), ("default", ["default"]), ("tv,web", ["tv", "web"])],
+)
+def test_player_client_selection(monkeypatch, configured: str, expected: list[str]):
+    monkeypatch.setattr(yt_resolver.settings, "YTDLP_YOUTUBE_PLAYER_CLIENT", configured)
+
+    opts = yt_resolver._build_ydl_opts()
+    assert opts["extractor_args"]["youtube"]["player_client"] == expected
+
+    argv = streamer._build_yt_dlp_argv("vid123")
+    assert f"youtube:player_client={','.join(expected)}" in argv

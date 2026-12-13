@@ -29,7 +29,7 @@ from sqlmodel import Session, select
 
 from app.models import Track
 from app.db import engine
-from app.config import settings
+from app.config import DEFAULT_YOUTUBE_PLAYER_CLIENT, settings
 from app.utils.logger import setup_logger
 from app.services import library_import
 from app.services.yt_resolver import ResolvedFormat, invalidate as resolver_invalidate, resolve as resolver_resolve
@@ -82,9 +82,7 @@ def _youtube_fail_record(video_id: str, message: str) -> None:
 def _build_yt_dlp_argv(track_video_id: str) -> list[str]:
     """yt-dlp argv (legacy fallback path). Prefer clients that still work from server/datacenter IPs."""
     exe = _find_executable("yt-dlp")
-    clients = (settings.YTDLP_YOUTUBE_PLAYER_CLIENT or "tv,web,mweb").strip()
-    if not clients:
-        clients = "tv,web,mweb"
+    clients = (settings.YTDLP_YOUTUBE_PLAYER_CLIENT or "").strip() or DEFAULT_YOUTUBE_PLAYER_CLIENT
     argv: list[str] = [
         exe,
         "--no-playlist",

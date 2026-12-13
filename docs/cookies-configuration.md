@@ -130,18 +130,16 @@ YTDLP_COOKIES_FILE=/app/cookies.txt
 > **Important**: this is the path **inside the container**, not on the host —
 > the compose volume mount maps the two.
 
-### Optional: drop the serial client fallback
+### Player clients
 
-Once cookies are working, `tv` (or `web`) will return usable audio-only
-formats directly. Skip the `mweb` fallback to avoid the initial serial client
-retry:
+Leave client selection to yt-dlp, which adjusts it as YouTube changes:
 
 ```env
-YTDLP_YOUTUBE_PLAYER_CLIENT=tv,web
+YTDLP_YOUTUBE_PLAYER_CLIENT=default
 ```
 
-You can drop `web` too (leaving just `tv`) once you confirm `tv` works
-reliably for your content.
+Avoid pinning a list such as `tv,web,mweb`: in December 2026 it stopped returning
+audio-only formats and yielded only the combined video + audio format 18.
 
 ---
 
@@ -194,7 +192,7 @@ What to expect on a successful cookie setup:
 | Field            | Before cookies           | After cookies                 |
 |------------------|--------------------------|-------------------------------|
 | `elapsed_ms`     | ~10 000–12 000           | **~1 000–3 000**              |
-| `clients=`       | `tv,web,mweb`            | `tv` (or `web`)               |
+| `clients=`       | chosen by yt-dlp         | chosen by yt-dlp (may differ) |
 | `ext` / `acodec` | `mp4` / `mp4a.40.2`      | **`m4a`** / `mp4a.40.2`       |
 | `timing=` has …  | `ejs@…`, **`po_token@~8000`** | no `po_token` entry      |
 
