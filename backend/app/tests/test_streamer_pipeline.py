@@ -6,8 +6,13 @@ decisions, which is where regressions in Feature 1 would bite.
 
 from __future__ import annotations
 
+import asyncio
+import dataclasses
+import threading
 import time
+from typing import Optional
 
+import httpx
 import pytest
 
 from app.config import settings
@@ -139,3 +144,79 @@ def test_cached_artifact_paths_order():
     # All supported extensions present somewhere.
     exts = {p.rsplit(".", 1)[-1] for p, _, _ in paths}
     assert {"mp3", "webm", "aac", "m4a"}.issubset(exts)
+
+
+# ---------------------------------------------------------------------------
+# Early 403s: YouTube URL issued before it goes live
+# ---------------------------------------------------------------------------
+
+
+def _open_with_statuses(
+    monkeypatch, statuses: list[int], available_in: Optional[float], stopped: bool = False
+) -> tuple[int, int]:
+    """Run ``_open_upstream`` against scripted statuses; return (final status, requests made)."""
+    monkeypatch.setattr(settings, "STREAM_AVAILABILITY_RETRY_SEC", 0.05)
+    calls = {"n": 0}
+
+    def handler(_request: httpx.Request) -> httpx.Response:
+        status = statuses[min(calls["n"], len(statuses) - 1)]
+        calls["n"] += 1
+        return httpx.Response(status, content=b"x")
+
+    available_at = None if available_in is None else time.time() + available_in
+    resolved = dataclasses.replace(_make_resolved(), available_at=available_at)
+    stop = threading.Event()
+    if stopped:
+        stop.set()
+    with httpx.Client(transport=httpx.MockTransport(handler)) as client:
+        with streamer._open_upstream(client, resolved, {}, stop) as response:  # noqa: SLF001
+            return response.status_code, calls["n"]
+
+
+def test_open_upstream_retries_403_before_available(monkeypatch):
+    assert _open_with_statuses(monkeypatch, [403, 403, 206], available_in=30) == (206, 3)
+
+
+@pytest.mark.parametrize("available_in", [None, -5])
+def test_open_upstream_does_not_retry_genuine_403(monkeypatch, available_in: Optional[float]):
+    assert _open_with_statuses(monkeypatch, [403, 206], available_in=available_in) == (403, 1)
+
+
+def test_open_upstream_does_not_retry_other_errors(monkeypatch):
+    assert _open_with_statuses(monkeypatch, [410, 206], available_in=30) == (410, 1)
+
+
+def test_open_upstream_gives_up_once_available_time_passes(monkeypatch):
+    status, calls = _open_with_statuses(monkeypatch, [403], available_in=0.2)
+    assert status == 403
+    assert calls > 1
+
+
+def test_open_upstream_wait_is_capped_by_setting(monkeypatch):
+    monkeypatch.setattr(settings, "STREAM_AVAILABILITY_MAX_WAIT_SEC", 0)
+    assert _open_with_statuses(monkeypatch, [403, 206], available_in=30) == (403, 1)
+
+
+def test_open_upstream_stops_when_pipeline_torn_down(monkeypatch):
+    assert _open_with_statuses(monkeypatch, [403, 206], available_in=30, stopped=True) == (403, 1)
+
+
+def test_waiting_for_active_download_keeps_event_loop_free(monkeypatch, tmp_path):
+    artifact = tmp_path / "vid.aac"
+    artifact.write_bytes(b"x" * 200 * 1024)
+    done = threading.Event()
+    monkeypatch.setitem(streamer._active_downloads, "vid", done)  # noqa: SLF001
+    monkeypatch.setattr(
+        streamer, "_cached_artifact_paths", lambda _id: [(str(artifact), "audio/aac", "temp")]
+    )
+
+    async def run():
+        task = asyncio.create_task(streamer.stream_youtube("vid", allow_disk_cache=False))
+        await asyncio.sleep(0.05)
+        assert not task.done()
+        done.set()  # only reachable if the waiter did not block the loop
+        return await asyncio.wait_for(task, timeout=5)
+
+    t_start = time.monotonic()
+    assert asyncio.run(run()).media_type == "audio/aac"
+    assert time.monotonic() - t_start < 10

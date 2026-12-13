@@ -257,6 +257,9 @@ class ResolvedFormat:
     # The underlying googlevideo URL usually lives longer, but we re-resolve early
     # to stay ahead of 403s.
     expires_at: float
+    # Wall-clock (epoch) time by which the URL is guaranteed live; earlier requests may get
+    # a 403. None when yt-dlp does not report one.
+    available_at: Optional[float] = None
 
     @property
     def is_opus(self) -> bool:
@@ -440,6 +443,7 @@ def _resolve_sync(video_id: str) -> Optional[ResolvedFormat]:
         acodec=str(fmt.get("acodec") or "").lower(),
         http_headers={str(k): str(v) for k, v in (fmt.get("http_headers") or {}).items()},
         expires_at=time.monotonic() + ttl + jitter,
+        available_at=fmt.get("available_at"),
     )
 
 

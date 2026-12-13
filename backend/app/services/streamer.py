@@ -20,6 +20,7 @@ import shutil
 import subprocess
 import threading
 import time
+from contextlib import contextmanager
 from typing import Dict, Generator, Iterator, Optional, Union
 
 import httpx
@@ -352,6 +353,46 @@ def _yield_from_ffmpeg_stdout(
 # ---------------------------------------------------------------------------
 
 
+@contextmanager
+def _open_upstream(
+    client: httpx.Client,
+    resolved: ResolvedFormat,
+    headers: Dict[str, str],
+    stop_event: threading.Event,
+) -> Generator[httpx.Response, None, None]:
+    """
+    Open a streaming GET on the resolved URL, riding out 403s from a not-yet-live URL.
+
+    A 403 before ``resolved.available_at`` means "too early", so the same URL is retried.
+    Any other response, including a 403 after that time, is yielded for the caller to handle.
+
+    Args:
+        client: HTTP client to use.
+        resolved: Resolved format holding the URL and its availability time.
+        headers: Request headers.
+        stop_event: Ends the retries early when the pipeline is torn down.
+    """
+    t_start = time.monotonic()
+    deadline = min(
+        resolved.available_at or 0.0,
+        time.time() + settings.STREAM_AVAILABILITY_MAX_WAIT_SEC,
+    )
+    retries = 0
+    while True:
+        with client.stream("GET", resolved.url, headers=headers) as response:
+            if response.status_code != 403 or time.time() >= deadline or stop_event.is_set():
+                if retries:
+                    _logger.info(
+                        "streamer: early url wait track=%s status=%d retries=%d elapsed_ms=%d",
+                        resolved.video_id, response.status_code, retries,
+                        int((time.monotonic() - t_start) * 1000),
+                    )
+                yield response
+                return
+        retries += 1
+        stop_event.wait(max(0.05, settings.STREAM_AVAILABILITY_RETRY_SEC))
+
+
 def _stream_resolved(
     *,
     track_id: str,
@@ -428,6 +469,9 @@ def _stream_resolved(
 
         def _pump(response: "httpx.Response") -> bool:
             """Stream one response body into ffmpeg. Returns False to abort the feeder."""
+            if state["bytes_fed"] == 0:
+                # Time spent waiting for the URL to go live is not a mid-stream stall.
+                state["t_last"] = time.monotonic()
             for chunk in response.iter_bytes(64 * 1024):
                 if not chunk:
                     continue
@@ -451,7 +495,7 @@ def _stream_resolved(
             with httpx.Client(timeout=timeout, follow_redirects=True) as client:
                 if not use_chunking:
                     # Single streaming GET (chunking disabled or URL self-ranges).
-                    with client.stream("GET", resolved.url, headers=base_headers) as response:
+                    with _open_upstream(client, resolved, base_headers, done_event) as response:
                         if response.status_code in (403, 410):
                             resolver_invalidate(resolved.video_id)
                             feeder_err.append(f"upstream {response.status_code}")
@@ -467,7 +511,7 @@ def _stream_resolved(
                 while True:
                     req_headers = dict(base_headers)
                     req_headers["Range"] = f"bytes={pos}-{pos + chunk_bytes - 1}"
-                    with client.stream("GET", resolved.url, headers=req_headers) as response:
+                    with _open_upstream(client, resolved, req_headers, done_event) as response:
                         if response.status_code in (403, 410):
                             resolver_invalidate(resolved.video_id)
                             feeder_err.append(f"upstream {response.status_code}")
@@ -723,7 +767,8 @@ async def stream_youtube(
         existing_event = _active_downloads.get(track_id)
     if existing_event is not None:
         _logger.info("streamer: download in progress for %s — waiting", track_id)
-        existing_event.wait(timeout=60)
+        # Off the event loop: a blocking wait here would freeze every other request.
+        await asyncio.to_thread(existing_event.wait, 60)
         for candidate_path, media_type, label in _cached_artifact_paths(track_id):
             if validate_cache_file(candidate_path):
                 _youtube_fail_clear(track_id)

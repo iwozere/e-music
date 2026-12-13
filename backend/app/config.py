@@ -132,6 +132,11 @@ class Settings(BaseSettings):
     # resets the per-connection throttle window each request and keeps the buffer full.
     # Set to 0 to disable ranged chunking and fall back to a single streaming GET.
     STREAM_HTTP_CHUNK_BYTES: int = 1024 * 1024
+    # YouTube may issue a URL that answers 403 until a pre-roll ad would have ended (yt-dlp's
+    # ``available_at``). Retry the same URL at this interval until then, for at most MAX_WAIT.
+    # MAX_WAIT 0 disables the retries (any 403 drops the URL immediately).
+    STREAM_AVAILABILITY_RETRY_SEC: float = 0.5
+    STREAM_AVAILABILITY_MAX_WAIT_SEC: float = 30.0
 
     # Total plays (summed across ALL users) at which a YouTube track is promoted to the
     # persistent SSD cache. Global so popular tracks cache even when many users each play

@@ -294,6 +294,8 @@ All settings live in `backend/app/config.py` and are populated from the `.env` f
 | `STREAM_PASSTHROUGH` | `True` | Stream-copy instead of transcode. |
 | `STREAM_ANALYZEDURATION_US` | 500000 | ffmpeg `-analyzeduration` (µs). |
 | `STREAM_PROBESIZE_BYTES` | 500000 | ffmpeg `-probesize` (bytes). |
+| `STREAM_AVAILABILITY_RETRY_SEC` | 0.5 | Retry interval while a new YouTube URL is not live yet (403). |
+| `STREAM_AVAILABILITY_MAX_WAIT_SEC` | 30 | Upper bound on that wait; 0 disables it. |
 | `STREAM_TRANSCODE_BITRATE_KBPS` | 128 | Bitrate when stream-copy is not possible. |
 | `STREAM_FORCE_LEGACY_SUBPROCESS` | `False` | Emergency switch to subprocess pipeline. |
 | `YTDLP_COOKIES_FILE` | — | Optional Netscape `cookies.txt` for blocked IPs. |

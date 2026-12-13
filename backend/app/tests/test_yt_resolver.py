@@ -368,3 +368,15 @@ def test_player_client_selection(monkeypatch, configured: str, expected: list[st
 
     argv = streamer._build_yt_dlp_argv("vid123")
     assert f"youtube:player_client={','.join(expected)}" in argv
+
+
+def test_resolve_carries_available_at(monkeypatch):
+    class FakeYdl:
+        def extract_info(self, _url: str, download: bool):
+            assert download is False
+            return {"url": "https://example.test/a", "ext": "m4a", "acodec": "mp4a.40.2", "available_at": 1234}
+
+    monkeypatch.setattr(yt_resolver, "_get_ydl", FakeYdl)
+    resolved = yt_resolver._resolve_sync("vid")
+    assert resolved is not None
+    assert resolved.available_at == 1234
