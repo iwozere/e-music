@@ -19,7 +19,7 @@ MySpotify is a high-performance, self-hosted music sanctuary. It eliminates subs
 - **Unified Search**: Seamlessly search local files and YouTube Music in a single view.
 - **Smart LRU Caching**: YouTube streams are automatically cached to your SSD after 3 plays for offline efficiency.
 - **OS Integration**: Full support for **Media Session API**, enabling lock-screen controls and system metadata synchronization.
-- **AI Radio Mode**: When the queue ends, Groq LLM (Llama 3.1) automatically curates 10 contextual track suggestions resolved via YouTube Music.
+- **AI Radio Mode**: When the queue ends, Groq LLM (GPT-OSS 20B) automatically curates 10 contextual track suggestions resolved via YouTube Music.
 - **Hum-to-Search**: Record 10 seconds of humming or singing; Gemini AI identifies the song and auto-fills the search bar (web + Flutter mobile).
 - **Permanent Library Import**: Save any YouTube track to your local library with embedded ID3 tags, album art, and offline mobile playback.
 - **Self-Healing Indexer**: Background service that monitors your `/library` folder and updates the DB in real-time.

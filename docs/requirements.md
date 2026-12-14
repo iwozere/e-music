@@ -149,7 +149,7 @@ For the IDE to generate this correctly, we will use the **FastAPI OAuth2 Passwor
 
 | Feature | Tool / Library | Why? |
 | --- | --- | --- |
-| **Password Hashing** | `Passlib` (bcrypt) | Never store passwords in plain text, even on a home server. |
+| **Password Hashing** | `bcrypt` | Never store passwords in plain text, even on a home server. |
 | **Token Handling** | `PyJWT` | Standard, secure, and very fast on Pi 5. |
 | **Android Security** | `Biometric (Fingerprint)` | Flutter allows easy integration so only you can open your player. |
 | **User Isolation** | `Scoping` | Every DB query will now include `WHERE owner_id = current_user_id`. |

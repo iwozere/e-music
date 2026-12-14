@@ -38,7 +38,7 @@ The backend is configured via a `.env` file containing:
 - `YTDLP_COOKIES_FILE`, `YTDLP_YOUTUBE_PLAYER_CLIENT`, `YTDLP_EXTRA_ARGS` (optional): YouTube / `yt-dlp` behavior on the server.
 - `GROQ_API_KEY` (optional): Enables AI shuffle. Get a free key at console.groq.com.
 - `GEMINI_API_KEY` (optional): Enables hum-to-search. Get a free key at aistudio.google.com.
-- `GEMINI_MODEL` (default `gemini-2.5-flash`): Gemini model used for melody identification.
+- `GEMINI_MODEL` (default `gemini-3.5-flash-lite`): Gemini model used for melody identification.
 - `IDENTIFY_MIN_CONFIDENCE` (default `75`): Minimum confidence threshold (0–100); results below this return a not-found error.
 
 ## Related Documentation

@@ -16,6 +16,8 @@ from app.utils.logger import setup_logger
 _logger = setup_logger(__name__)
 
 _GROQ_URL = "https://api.groq.com/openai/v1/chat/completions"
+# Covers the model's reasoning as well as the answer, so it is well above what 10 tracks need.
+_GROQ_MAX_COMPLETION_TOKENS = 4096
 
 # Simple circuit breaker: open after 3 consecutive failures, reset after 60 s.
 _groq_fail_count = 0
@@ -64,7 +66,8 @@ async def get_ai_suggestions(tracks: List[Dict]) -> List[Dict[str, str]]:
                     "model": settings.GROQ_MODEL,
                     "messages": [{"role": "user", "content": prompt}],
                     "temperature": 0.75,
-                    "max_tokens": 1024,
+                    "max_completion_tokens": _GROQ_MAX_COMPLETION_TOKENS,
+                    "reasoning_effort": "low",
                 },
             )
             resp.raise_for_status()

@@ -5,7 +5,7 @@
 - `sqlmodel` >= 0.0.8
 - `pydantic-settings` >= 2.0.0
 - `python-jose` >= 3.3.0 (with [cryptography])
-- `passlib` >= 1.7.4 (with [bcrypt])
+- `bcrypt` >= 5.0
 - `ytmusicapi` >= 1.2.0
 - `yt-dlp` >= 2023.7.6
 - `mutagen` >= 1.46.0

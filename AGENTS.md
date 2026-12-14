@@ -13,7 +13,7 @@ MySpotify is a **monorepo** with three deliverables:
 
 | Path | Stack | Purpose |
 |------|-------|---------|
-| `backend/` | Python 3.13, **FastAPI**, SQLModel, Alembic | API, streaming pipeline, library indexer |
+| `backend/` | Python 3.14, **FastAPI**, SQLModel, Alembic | API, streaming pipeline, library indexer |
 | `backend/app/static/` | **Vanilla JS** (no build step), HTML, CSS | Web player UI |
 | `mobile/` | **Flutter / Dart** (BLoC) | Android/iOS app |
 

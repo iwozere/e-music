@@ -10,7 +10,7 @@ MySpotify is a self-hosted music stack with a centralized backend and multiple c
 
 | Layer | Stack |
 | :---- | :---- |
-| **Backend** | FastAPI (Python 3.11 in production Docker image), SQLModel, SQLite |
+| **Backend** | FastAPI (Python 3.14 in production Docker image), SQLModel, SQLite |
 | **Web UI** | Vanilla JavaScript (ES modules via plain scripts), CSS, [Lucide](https://lucide.dev) icons; served from the backend at `/` and `/static/` (see `backend/app/static/`) |
 | **Mobile** | Flutter (Dart), BLoC-style state management (`mobile/`) |
 | **Media** | `yt-dlp` for YouTube audio (in-process resolver + subprocess fallback); `ffmpeg` for stream-copy and transcoding; `mutagen` for ID3 tagging |
@@ -48,7 +48,7 @@ MySpotify is a self-hosted music stack with a centralized backend and multiple c
 
 - **Queue:** "Add to Queue" and "Play Next" mutate an in-memory queue; the player advances the queue, then continues within `currentTracksContext` (the visible grid/list).
 - **Play All / Play Random:** Available for playlist and liked-song contexts in the web UI header.
-- **AI Shuffle (Radio Mode):** When the queue and context are exhausted, the web client automatically calls `POST /api/v1/tracks/ai-shuffle` (logged-in users only). The endpoint sends recent listening history to the Groq LLM (Llama 3.1 8B), which returns 10 track suggestions resolved via YouTube Music search. The button `#btn-ai-shuffle` also lets users trigger this on demand.
+- **AI Shuffle (Radio Mode):** When the queue and context are exhausted, the web client automatically calls `POST /api/v1/tracks/ai-shuffle` (logged-in users only). The endpoint sends recent listening history to the Groq LLM (GPT-OSS 20B), which returns 10 track suggestions resolved via YouTube Music search. The button `#btn-ai-shuffle` also lets users trigger this on demand.
 - **Related tracks:** `GET /api/v1/tracks/{track_id}/related` returns YouTube Music–backed suggestions (available for future client integrations; currently not wired into the main web autoplay loop).
 
 ### 2.6 Hum-to-Search (melody identification)
@@ -56,7 +56,7 @@ MySpotify is a self-hosted music stack with a centralized backend and multiple c
 - **Trigger:** Mic icon button in the search bar (web and Flutter mobile).
 - **Recording:** Client records 10 seconds of audio (web: `MediaRecorder` → `audio/webm;codecs=opus`; Flutter: `record` package → AAC-LC `.m4a`).
 - **Upload:** Multipart `POST /api/v1/ai/identify` with the audio file.
-- **Backend:** Audio bytes are sent inline to **Google Gemini** (multimodal model `gemini-2.5-flash` by default). Gemini returns `{artist, title, confidence}` or `{error: not_found}`.
+- **Backend:** Audio bytes are sent inline to **Google Gemini** (multimodal model `gemini-3.5-flash-lite` by default). Gemini returns `{artist, title, confidence}` or `{error: not_found}`.
 - **Confidence gate:** Results below `IDENTIFY_MIN_CONFIDENCE` (default 75) are treated as not-found.
 - **YouTube resolution:** On a confident result, the backend searches YouTube Music for the identified track and returns `{artist, title, confidence, remote_id, thumbnail}`.
 - **Client UX:** On success the search field is auto-filled with `"Artist - Title"` and a search is triggered. On failure a snackbar/toast shows the reason.
@@ -235,7 +235,7 @@ Used as the input context for AI shuffle: the endpoint looks up the last N entri
 
 ### `services/ai_shuffle.py` — Groq LLM radio mode
 
-- Sends listening context to Groq API (`llama-3.1-8b-instant` by default; free tier ~14 k req/day).
+- Sends listening context to Groq API (`openai/gpt-oss-20b` by default; free tier 100 req/day).
 - Parses JSON response `[{artist, title}, ...]`; resolves each via `search_youtube`.
 - Returns 503 if `GROQ_API_KEY` is not configured.
 
@@ -304,9 +304,9 @@ All settings live in `backend/app/config.py` and are populated from the `.env` f
 | `PREFETCH_ENABLED` | `True` | Enable next-track cache warming. |
 | `PREFETCH_MAX_CONCURRENT` | 3 | Max simultaneous prefetch tasks. |
 | `GROQ_API_KEY` | — | Groq API key; AI shuffle disabled if unset. |
-| `GROQ_MODEL` | `llama-3.1-8b-instant` | Groq model for AI shuffle. |
+| `GROQ_MODEL` | `openai/gpt-oss-20b` | Groq model for AI shuffle. |
 | `GEMINI_API_KEY` | — | Google Gemini API key; hum-to-search disabled if unset. |
-| `GEMINI_MODEL` | `gemini-2.5-flash` | Gemini model for melody identification. |
+| `GEMINI_MODEL` | `gemini-3.5-flash-lite` | Gemini model for melody identification. |
 | `IDENTIFY_MIN_CONFIDENCE` | `75` | Minimum Gemini confidence (0–100); lower scores return a not-found error. |
 | `GOOGLE_CLIENT_ID` | — | Google OAuth client ID. |
 | `GOOGLE_CLIENT_SECRET` | — | Google OAuth client secret. |

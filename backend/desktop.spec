@@ -23,11 +23,9 @@ for _pkg in (
     "yt_dlp",
     "ytmusicapi",
     "uvicorn",
-    "groq",
     "google.genai",
     "google.auth",
     "email_validator",
-    "passlib",   # handlers (e.g. passlib.handlers.bcrypt) are imported via a runtime registry
     "bcrypt",
     "webview",   # pywebview: native window; ships the WebView2 loader DLLs as package data
     "clr_loader",

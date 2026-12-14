@@ -5,8 +5,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional, Tuple
 
+import bcrypt
 import jwt
-from passlib.context import CryptContext
 from sqlmodel import Session, select
 
 from app.config import settings
@@ -14,7 +14,15 @@ from app.models import RefreshToken, User
 from app.utils.logger import setup_logger
 
 _logger = setup_logger(__name__)
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto")
+
+# bcrypt only ever uses the first 72 bytes of a password, and raises on longer input.
+_BCRYPT_MAX_BYTES = 72
+
+
+def _bcrypt_input(password: str) -> bytes:
+    """Encode a password for bcrypt, cut to the length the algorithm can use."""
+    return password.encode("utf-8")[:_BCRYPT_MAX_BYTES]
+
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """
@@ -27,7 +35,8 @@ def verify_password(plain_password: str, hashed_password: str) -> bool:
     Returns:
         True if the password matches, False otherwise.
     """
-    return pwd_context.verify(plain_password, hashed_password)
+    return bcrypt.checkpw(_bcrypt_input(plain_password), hashed_password.encode("ascii"))
+
 
 def get_password_hash(password: str) -> str:
     """
@@ -39,7 +48,8 @@ def get_password_hash(password: str) -> str:
     Returns:
         The hashed password string.
     """
-    return pwd_context.hash(password)
+    return bcrypt.hashpw(_bcrypt_input(password), bcrypt.gensalt()).decode("ascii")
+
 
 def create_access_token(
     data: dict, 

@@ -145,12 +145,12 @@ class Settings(BaseSettings):
 
     # --- AI Shuffle (Groq LLM-backed radio mode) ---
     GROQ_API_KEY: Optional[str] = None
-    # Model to use; llama-3.1-8b-instant is fast and free-tier friendly.
-    GROQ_MODEL: str = "llama-3.1-8b-instant"
+    # Reasoning model; Groq shut down llama-3.1-8b-instant in August 2026 in favour of this one.
+    GROQ_MODEL: str = "openai/gpt-oss-20b"
 
     # --- Hum-to-Search (Gemini multimodal melody identification) ---
     GEMINI_API_KEY: Optional[str] = None
-    GEMINI_MODEL: str = "gemini-2.5-flash"
+    GEMINI_MODEL: str = "gemini-3.5-flash-lite"
     # Minimum confidence score (0-100) to accept a Gemini identification result.
     IDENTIFY_MIN_CONFIDENCE: int = 75
 
