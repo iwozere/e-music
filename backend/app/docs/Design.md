@@ -13,7 +13,7 @@ The system uses a **hexagonal architecture** pattern:
 
 ### Component Design
 - **Indexer**: Scans local files, extracts ID3 tags using Mutagen, and persists them.
-- **Watcher**: Uses `watchdog` to monitor filesystem events and trigger the indexer incrementally.
+- **Watcher**: Uses `watchdog` to monitor filesystem events and trigger the indexer incrementally, once a new file is completely written.
 - **Streamer**: A proxy that pipes `yt-dlp` output to a FastAPI response while simultaneously writing to a local cache file.
 - **AI Shuffle** (`services/ai_shuffle.py`): Sends a listening-history prompt to the Groq LLM; parses JSON track suggestions and resolves each via YouTube Music search.
 - **Melody Identification** (`services/ai_identify.py`): Sends raw audio bytes inline to Google Gemini multimodal API and parses the JSON identification result. Uses `asyncio.to_thread` to keep the blocking SDK call off the event loop.

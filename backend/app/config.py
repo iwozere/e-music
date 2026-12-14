@@ -143,6 +143,12 @@ class Settings(BaseSettings):
     # them once, rather than requiring one user to replay the same track. Min 1.
     CACHE_PROMOTE_PLAY_THRESHOLD: int = 3
 
+    # --- Library watcher ---
+    # A new file is indexed once its size and modification time stay the same for this long.
+    WATCHER_SETTLE_SECONDS: float = 3.0
+    # Attempts to index a new file that cannot be read yet (the delay doubles, up to a minute).
+    WATCHER_MAX_ATTEMPTS: int = 10
+
     # --- AI Shuffle (Groq LLM-backed radio mode) ---
     GROQ_API_KEY: Optional[str] = None
     # Reasoning model; Groq shut down llama-3.1-8b-instant in August 2026 in favour of this one.

@@ -85,20 +85,23 @@ def _decode_id3_text(val: str) -> str:
     return val
 
 
-def scan_file(file_path: Path, session: Session) -> None:
+def scan_file(file_path: Path, session: Session) -> bool:
     """
     Scan a single MP3 file for metadata and index it into the database.
 
     Args:
         file_path: Absolute path to the MP3 file.
         session: Active database session.
+
+    Returns:
+        False if the file could not be read or saved, True if it was indexed or needs no indexing.
     """
     try:
         if not file_path.suffix.lower() == ".mp3":
-            return
+            return True
 
         if _skip_transient_storage_path(file_path):
-            return
+            return True
 
         # Check if file already indexed
         statement = select(Track).where(Track.local_path == str(file_path))
@@ -114,7 +117,7 @@ def scan_file(file_path: Path, session: Session) -> None:
                 str(existing.album)
             )
             if title_ok and artist_ok and album_ok:
-                return
+                return True
 
         audio = MP3(file_path, ID3=ID3)
 
@@ -182,8 +185,10 @@ def scan_file(file_path: Path, session: Session) -> None:
             _logger.info("Indexed new track: %s - %s", artist, title)
         
         session.commit()
+        return True
     except Exception:
         _logger.exception("Error indexing file: %s", file_path)
+        return False
 
 def scan_library(library_path: str) -> None:
     """
