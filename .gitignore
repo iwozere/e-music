@@ -32,6 +32,7 @@ Thumbs.db
 
 # Project Specific
 backend/app/db/
+/app/db/
 backend/app/cache/*
 !backend/app/cache/.gitkeep
 /share/e-music/
